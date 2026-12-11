@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-surface font-sans text-navy-900 antialiased;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-teal-500 ring-offset-2 ring-offset-white;
+  }
+  h1, h2, h3, h4 {
+    @apply tracking-tight;
+  }
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 placeholder:text-navy-300
+      transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-navy-50;
+  }
+  .input-error {
+    @apply border-danger-500 focus:border-danger-500 focus:ring-danger-500/30;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-navy-800;
+  }
+  .page-title {
+    @apply text-xl font-semibold text-navy-900 sm:text-2xl;
+  }
+  .muted {
+    @apply text-sm text-navy-500;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition;
+  }
+}
+
+/* Leaflet tweaks */
+.leaflet-container {
+  /* own stacking context so Leaflet's z-indexed panes/controls stay under app overlays */
+  z-index: 0;
+  font-family: inherit;
+  background: #e8eef5;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 8px 24px -8px rgba(19, 32, 61, 0.25);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+.ss-pin {
+  background: transparent;
+  border: none;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #e8edf4 25%, #f3f6fa 37%, #e8edf4 63%);
+  background-size: 400% 100%;
+  animation: skeleton 1.4s ease infinite;
+}
+@keyframes skeleton {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* Range input */
+input[type='range'] {
+  accent-color: #13a398;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Grid items may shrink below their content width (prevents horizontal overflow on phones). */
+.grid > * {
+  min-width: 0;
+}

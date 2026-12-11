@@ -1,0 +1,48 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# Maven Wrapper (script-only distribution) for SAFE SENSE.
+#
+# On first use it downloads the Maven version named in
+# .mvn/wrapper/maven-wrapper.properties into ~/.m2/wrapper/dists and then
+# runs it. Later runs reuse the downloaded copy. Needs curl or wget, and unzip
+# (or the JDK's `jar` tool).
+# ----------------------------------------------------------------------------
+set -e
+
+BASEDIR=$(cd "$(dirname "$0")" && pwd)
+PROPS="$BASEDIR/.mvn/wrapper/maven-wrapper.properties"
+
+if [ ! -f "$PROPS" ]; then
+  echo "Cannot find $PROPS" >&2
+  exit 1
+fi
+
+DIST_URL=$(sed -n 's/^distributionUrl=//p' "$PROPS" | tr -d '\r')
+DIST_NAME=$(basename "$DIST_URL" -bin.zip)
+MAVEN_USER_HOME=${MAVEN_USER_HOME:-$HOME/.m2}
+DIST_DIR="$MAVEN_USER_HOME/wrapper/dists/$DIST_NAME"
+MVN_BIN="$DIST_DIR/$DIST_NAME/bin/mvn"
+
+if [ ! -x "$MVN_BIN" ]; then
+  echo "Downloading Maven: $DIST_URL"
+  mkdir -p "$DIST_DIR"
+  TMP_ZIP="$DIST_DIR/maven-dist.zip"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$TMP_ZIP" "$DIST_URL"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$TMP_ZIP" "$DIST_URL"
+  else
+    echo "Either curl or wget is required to download Maven." >&2
+    exit 1
+  fi
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "$TMP_ZIP" -d "$DIST_DIR"
+  else
+    (cd "$DIST_DIR" && jar xf "$TMP_ZIP")
+  fi
+  rm -f "$TMP_ZIP"
+  chmod +x "$MVN_BIN"
+fi
+
+cd "$BASEDIR"
+exec "$MVN_BIN" "$@"

@@ -1,0 +1,97 @@
+# SAFE SENSE backend configuration.
+# Every secret comes from the environment. For local runs, values are read from
+# the repository-root .env file (copy .env.example to .env).
+spring:
+  application:
+    name: safesense
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:safesense}
+    username: ${POSTGRES_USER:safesense}
+    password: ${POSTGRES_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 50
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  jwt:
+    # Leave JWT_SECRET empty only for throwaway local runs: a random key is generated
+    # at startup (tokens then stop working after a restart).
+    secret: ${JWT_SECRET:}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:720}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  timezone: ${APP_TIMEZONE:Asia/Kolkata}
+  osrm:
+    url: ${OSRM_URL:https://router.project-osrm.org}
+    enabled: ${OSRM_ENABLED:true}
+    timeout-ms: ${OSRM_TIMEOUT_MS:6000}
+  demo:
+    center-lat: ${DEMO_CENTER_LAT:13.0827}
+    center-lng: ${DEMO_CENTER_LNG:80.2707}
+    seed: ${SEED_DATA:true}
+  route:
+    # 0..1 - how much contextual safety counts against travel time when ranking routes.
+    safety-weight: ${ROUTE_SAFETY_WEIGHT:0.6}
+    sample-spacing-m: 175
+    max-distance-km: 60
+  sleep:
+    watchdog-ms: 15000
+
+# Safety Intelligence Engine - weights are normalised, so they only need to be relative.
+safety:
+  weights:
+    location: 0.10
+    time: 0.10
+    lighting: 0.18
+    crowd: 0.14
+    incidents: 0.18
+    infrastructure: 0.08
+    emergency: 0.10
+    community: 0.12
+  radii:
+    lighting-m: 150
+    incidents-m: 400
+    infrastructure-m: 250
+    reports-m: 300
+    incident-half-life-days: 180
+
+logging:
+  level:
+    com.safesense: INFO
+    org.hibernate.SQL: WARN

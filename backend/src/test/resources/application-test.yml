@@ -1,0 +1,20 @@
+# Test profile: in-memory H2 in PostgreSQL mode, so `./mvnw test` runs without a database server.
+spring:
+  datasource:
+    url: jdbc:h2:mem:safesense;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  jwt:
+    secret: test-only-secret-key-that-is-long-enough-for-hs256
+  osrm:
+    enabled: false
+  upload-dir: ${java.io.tmpdir}/safesense-test-uploads
+  sleep:
+    watchdog-ms: 600000
