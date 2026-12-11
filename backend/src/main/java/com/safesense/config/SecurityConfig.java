@@ -56,7 +56,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         .requestMatchers("/api/gov/**").hasRole("GOVERNMENT")
                         .requestMatchers(HttpMethod.PATCH, "/api/reports/*/status").hasRole("GOVERNMENT")
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/**").authenticated()
+                        // the bundled web app (HTML, JS, CSS, images) is public; all data stays behind /api
+                        .anyRequest().permitAll())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

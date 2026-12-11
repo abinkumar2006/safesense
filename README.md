@@ -19,8 +19,9 @@ SAFE SENSE is an AI-powered community safety and smart-city platform. Citizens g
 8. [API overview](#api-overview)
 9. [Data model (ER diagram)](#data-model)
 10. [Project structure](#project-structure)
-11. [Tests](#tests)
-12. [Known limitations](#known-limitations)
+11. [Deploy (Render + Neon)](#deploy-render--neon)
+12. [Tests](#tests)
+13. [Known limitations](#known-limitations)
 
 ---
 
@@ -372,6 +373,22 @@ safesense/
 ```
 
 ---
+
+## Deploy (Render + Neon)
+
+The root `Dockerfile` builds the React app and bundles it into the Spring Boot jar, so one Render web service serves both the website and `/api` from the same URL.
+
+1. Create a free PostgreSQL database on [Neon](https://neon.com) (direct connection, not pooled).
+2. On [Render](https://render.com): **New → Web Service** → this repo → **Language: Docker** (Dockerfile at the repo root) → **Free**.
+3. Environment variables:
+
+| Key | Value |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<neon-host>/neondb?sslmode=require` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Neon role and password |
+| `JWT_SECRET` | output of `openssl rand -base64 48` |
+
+Render's `RENDER_EXTERNAL_URL` is picked up automatically for CORS and tracking links. Free instances sleep after 15 idle minutes and take about a minute to wake; uploaded photos are not kept across restarts.
 
 ## Tests
 
