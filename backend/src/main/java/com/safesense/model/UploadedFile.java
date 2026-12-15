@@ -32,7 +32,8 @@ public class UploadedFile {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
-    @Column(name = "data", nullable = false, length = 6 * 1024 * 1024)
+    /** "bytea" in PostgreSQL; H2 (tests) accepts the same name. */
+    @Column(name = "data", nullable = false, columnDefinition = "bytea")
     private byte[] data;
 
     @Column(name = "created_at", nullable = false)
