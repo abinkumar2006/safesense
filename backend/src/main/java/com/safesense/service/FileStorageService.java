@@ -2,18 +2,24 @@ package com.safesense.service;
 
 import com.safesense.config.AppProperties;
 import com.safesense.exception.ApiException;
+import com.safesense.model.UploadedFile;
+import com.safesense.repository.UploadedFileRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
-/** Stores report photos on local disk (served from /uploads/**) with size and type validation. */
+/**
+ * Validates and stores report photos. Photos are saved in the database (so they survive restarts on hosts
+ * with a temporary disk) and served from /uploads/{name}; older photos saved on disk are still served.
+ */
 @Service
 public class FileStorageService {
 
@@ -23,12 +29,15 @@ public class FileStorageService {
             "image/png", ".png",
             "image/webp", ".webp");
 
-    private final Path root;
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("^[a-f0-9-]{36}\\.(jpg|png|webp)$");
 
-    public FileStorageService(AppProperties props) throws IOException {
+    private final Path root;
+    private final UploadedFileRepository files;
+
+    public FileStorageService(AppProperties props, UploadedFileRepository files) {
         String dir = props.uploadDir() == null || props.uploadDir().isBlank() ? "./uploads" : props.uploadDir();
         this.root = Path.of(dir).toAbsolutePath().normalize();
-        Files.createDirectories(root);
+        this.files = files;
     }
 
     public record StoredFile(String fileName, String url, String contentType, long size) { }
@@ -49,16 +58,35 @@ public class FileStorageService {
                 throw ApiException.badRequest("The file content does not look like a valid " + ext.substring(1).toUpperCase() + " image");
             }
             String name = UUID.randomUUID() + ext;
-            Path target = root.resolve(name).normalize();
-            if (!target.startsWith(root)) throw ApiException.badRequest("Invalid file name");
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            UploadedFile f = new UploadedFile();
+            f.setName(name);
+            f.setContentType(declared);
+            f.setData(file.getBytes());
+            f.setSizeBytes(f.getData().length);
+            files.save(f);
             return new StoredFile(name, "/uploads/" + name, declared, file.getSize());
         } catch (IOException e) {
             throw new IllegalStateException("Could not store the uploaded file", e);
         }
     }
+
+    /** A stored photo, from the database or (for older uploads) the local upload folder. */
+    @Transactional(readOnly = true)
+    public Optional<Photo> load(String name) {
+        if (name == null || !NAME.matcher(name).matches()) return Optional.empty();
+        Optional<Photo> fromDb = files.findById(name).map(f -> new Photo(f.getContentType(), f.getData()));
+        if (fromDb.isPresent()) return fromDb;
+        Path p = root.resolve(name).normalize();
+        if (!p.startsWith(root) || !Files.isRegularFile(p)) return Optional.empty();
+        try {
+            String type = name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg";
+            return Optional.of(new Photo(type, Files.readAllBytes(p)));
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
+    public record Photo(String contentType, byte[] data) { }
 
     private static boolean matchesMagic(String type, byte[] b, int n) {
         return switch (type) {

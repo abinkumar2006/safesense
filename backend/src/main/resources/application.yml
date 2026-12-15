@@ -24,6 +24,10 @@ spring:
         jdbc:
           time_zone: UTC
         default_batch_fetch_size: 50
+  task:
+    scheduling:
+      pool:
+        size: 4
   servlet:
     multipart:
       max-file-size: 5MB
@@ -75,6 +79,32 @@ app:
     max-distance-km: 60
   sleep:
     watchdog-ms: 15000
+  # Public https address of this deployment. Render provides RENDER_EXTERNAL_URL automatically.
+  public-url: ${PUBLIC_URL:${RENDER_EXTERNAL_URL:}}
+  # Guardian alerts. Each channel switches on when its credentials are set (see README, "Guardian alerts").
+  notify:
+    # Added to phone numbers typed without a country code (91 = India).
+    default-country-code: ${DEFAULT_COUNTRY_CODE:91}
+    # Abuse protection: outside messages (email, Telegram, SMS, WhatsApp) per user per hour, and per day overall.
+    hourly-limit-per-user: ${ALERT_HOURLY_LIMIT:40}
+    daily-limit: ${ALERT_DAILY_LIMIT:280}
+    email:
+      # Brevo (brevo.com) transactional email API - works on Render's free plan, which blocks SMTP ports.
+      brevo-api-key: ${BREVO_API_KEY:}
+      from: ${MAIL_FROM:}
+      from-name: ${MAIL_FROM_NAME:SAFE SENSE Alerts}
+    telegram:
+      # Token from @BotFather. Guardians connect by opening their invite link and pressing Start.
+      bot-token: ${TELEGRAM_BOT_TOKEN:}
+      # auto = webhook when the app has a public https URL, otherwise polling. Also: webhook, polling, off.
+      mode: ${TELEGRAM_MODE:auto}
+      poll-ms: 3000
+    twilio:
+      # Optional SMS / WhatsApp through Twilio. Trial accounts only reach numbers verified in Twilio.
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      sms-from: ${TWILIO_SMS_FROM:}
+      whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
 
 # Safety Intelligence Engine - weights are normalised, so they only need to be relative.
 safety:

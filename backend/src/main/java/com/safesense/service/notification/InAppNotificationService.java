@@ -23,6 +23,21 @@ public class InAppNotificationService implements NotificationService {
     }
 
     @Override
+    public String provider() {
+        return "SAFE SENSE";
+    }
+
+    @Override
+    public boolean external() {
+        return false;
+    }
+
+    @Override
+    public boolean configured() {
+        return true;
+    }
+
+    @Override
     public boolean supports(Target target) {
         return target != null && target.userId() != null;
     }
@@ -34,11 +49,23 @@ public class InAppNotificationService implements NotificationService {
             n.setRecipient(user);
             n.setType(message.type());
             n.setTitle(truncate(message.title(), 160));
-            n.setMessage(truncate(message.body(), 1000));
+            n.setMessage(truncate(body(message), 1000));
             n.setLink(truncate(message.link(), 500));
             notifications.save(n);
-            return new Result(channel(), true, "Delivered to " + user.getFirstName() + "'s SAFE SENSE feed");
-        }).orElseGet(() -> new Result(channel(), false, "Recipient account not found"));
+            return Result.sent(channel(), "In " + user.getFirstName() + "'s SAFE SENSE notifications");
+        }).orElseGet(() -> Result.failed(channel(), "Recipient account not found"));
+    }
+
+    /** SOS alerts also carry the last position and the person's phone number. */
+    private static String body(Message m) {
+        StringBuilder sb = new StringBuilder(m.body() == null ? "" : m.body().trim());
+        if (m.urgent()) {
+            if (m.hasLocation()) {
+                sb.append(String.format(java.util.Locale.ROOT, " Last location: %.5f, %.5f.", m.lat(), m.lng()));
+            }
+            if (m.senderPhone() != null && !m.senderPhone().isBlank()) sb.append(" Call: ").append(m.senderPhone().trim()).append('.');
+        }
+        return sb.toString().trim();
     }
 
     private static String truncate(String s, int max) {

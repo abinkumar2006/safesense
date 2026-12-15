@@ -19,4 +19,6 @@ public interface SleepJourneyRepository extends JpaRepository<SleepJourney, Long
 
     @Query("select j from SleepJourney j join fetch j.user where j.status = :status")
     List<SleepJourney> findByStatusWithUser(@Param("status") JourneyStatus status);
+
+    long countByStatus(JourneyStatus status);
 }

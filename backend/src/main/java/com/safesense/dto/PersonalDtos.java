@@ -30,7 +30,16 @@ public final class PersonalDtos {
     ) { }
 
     public record GuardianDto(Long id, String name, String phone, String email, String relationship,
-                              boolean registeredUser, Instant createdAt) { }
+                              boolean registeredUser, Instant createdAt, boolean telegramConnected) { }
+
+    /** A guardian's personal Telegram invite: they open the link and press Start to get alerts. */
+    public record TelegramInviteDto(String url, String botUsername, String shareText, boolean connected) { }
+
+    /** What one alert channel can do on this server. */
+    public record ChannelStatusDto(String channel, String provider, boolean configured, boolean ready, String detail) { }
+
+    /** Alert channels for the Guardian Circle page. demoAccount: shared demo login, no outside messages. */
+    public record NotifyChannelsDto(boolean demoAccount, String defaultCountryCode, List<ChannelStatusDto> channels) { }
 
     // ---------------------------------------------------------------- SOS
 
@@ -42,7 +51,9 @@ public final class PersonalDtos {
             @Size(max = 500) String message
     ) { }
 
-    public record DeliveryDto(String guardianName, String channel, boolean delivered, String detail) { }
+    /** Outcome of one alert to one guardian on one channel. status: SENT, FAILED or SKIPPED. */
+    public record DeliveryDto(Long guardianId, String guardianName, String guardianPhone, String channel,
+                              String status, boolean delivered, String detail) { }
 
     public record SosAlertDto(Long id, String status, String trigger, double lat, double lng, String message,
                               Instant createdAt, Instant resolvedAt, String trackingToken, String trackingUrl,

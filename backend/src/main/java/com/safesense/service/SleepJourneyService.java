@@ -10,7 +10,6 @@ import com.safesense.model.Enums.JourneyStatus;
 import com.safesense.model.Enums.NotificationType;
 import com.safesense.model.Enums.SharePurpose;
 import com.safesense.model.Enums.SosTrigger;
-import com.safesense.model.GuardianContact;
 import com.safesense.model.LocationShareSession;
 import com.safesense.model.SleepJourney;
 import com.safesense.model.User;
@@ -19,6 +18,7 @@ import com.safesense.repository.LocationShareSessionRepository;
 import com.safesense.repository.SleepJourneyRepository;
 import com.safesense.repository.UserRepository;
 import com.safesense.service.notification.NotificationDispatcher;
+import com.safesense.service.notification.NotificationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -116,13 +116,12 @@ public class SleepJourneyService {
 
         String url = shareService.trackingUrl(session.getToken());
         String eta = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(safety.zone()).format(req.expectedArrival());
-        for (GuardianContact g : guardians.findByOwnerIdWithLinkedUser(userId)) {
-            if (g.getLinkedUser() != null) {
-                notifier.notifyUser(g.getLinkedUser(), NotificationType.JOURNEY,
+        notifier.alertGuardians(user, guardians.findByOwnerIdWithLinkedUser(userId),
+                new NotificationService.Message(NotificationType.JOURNEY,
                         user.getFirstName() + " started a night journey",
-                        "Heading to " + j.getDestName() + ", expected by " + eta + ". Sleep Protection is on.", url);
-            }
-        }
+                        "Heading to " + j.getDestName() + ", expected by " + eta + ". Sleep Protection is on: "
+                                + "if they stop answering safety check-ins or leave the route, you'll get an SOS alert.",
+                        url, user.getFullName(), user.getPhone(), o[0], o[1], now));
         return toDto(j, route);
     }
 
@@ -156,7 +155,7 @@ public class SleepJourneyService {
 
         if (j.getStatus() == JourneyStatus.ACTIVE) {
             if (GeoUtils.haversine(lat, lng, j.getDestLat(), j.getDestLng()) <= ARRIVAL_RADIUS_M) {
-                complete(j, "Arrived safely at " + j.getDestName());
+                complete(j, j.getUser().getFirstName() + " arrived safely at " + j.getDestName());
             } else if (deviation > j.getDeviationThresholdM()) {
                 alert(j, SosTrigger.ROUTE_DEVIATION, String.format(Locale.ROOT,
                         "Route deviation: %.0f m away from the expected route (limit %d m).", deviation, j.getDeviationThresholdM()));
@@ -168,7 +167,7 @@ public class SleepJourneyService {
     @Transactional
     public SleepJourneyDto end(Long userId, Long id) {
         SleepJourney j = owned(userId, id);
-        if (j.getStatus() == JourneyStatus.ACTIVE) complete(j, "Journey ended by " + j.getUser().getFirstName());
+        if (j.getStatus() == JourneyStatus.ACTIVE) complete(j, j.getUser().getFirstName() + " ended their night journey");
         else if (j.getEndedAt() == null) j.setEndedAt(Instant.now());
         return toDto(j, null);
     }
@@ -242,11 +241,11 @@ public class SleepJourneyService {
                 }
             });
         }
-        for (GuardianContact g : guardians.findByOwnerIdWithLinkedUser(j.getUser().getId())) {
-            if (g.getLinkedUser() != null) {
-                notifier.notifyUser(g.getLinkedUser(), NotificationType.JOURNEY, message, "Sleep Protection journey finished.", null);
-            }
-        }
+        User u = j.getUser();
+        notifier.alertGuardians(u, guardians.findByOwnerIdWithLinkedUser(u.getId()),
+                new NotificationService.Message(NotificationType.JOURNEY, message,
+                        "Sleep Protection journey to " + j.getDestName() + " finished.",
+                        null, u.getFullName(), null, null, null, Instant.now()));
     }
 
     private SleepJourney owned(Long userId, Long id) {

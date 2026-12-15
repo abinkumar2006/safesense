@@ -71,7 +71,7 @@ public class PersonalSafetyController {
 
     @PostMapping("/guardians")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add a trusted contact (registered users get in-app alerts)")
+    @Operation(summary = "Add a trusted contact (phone numbers are stored in international format)")
     public GuardianDto addGuardian(@AuthenticationPrincipal UserPrincipal p, @Valid @RequestBody GuardianRequest request) {
         return guardianService.add(p.getId(), request);
     }
@@ -81,6 +81,24 @@ public class PersonalSafetyController {
     public MessageResponse removeGuardian(@AuthenticationPrincipal UserPrincipal p, @PathVariable Long id) {
         guardianService.remove(p.getId(), id);
         return new MessageResponse("Guardian removed");
+    }
+
+    @GetMapping("/guardians/channels")
+    @Operation(summary = "Alert channels on this server (in-app, Telegram, email, WhatsApp, SMS) and their status")
+    public NotifyChannelsDto alertChannels(@AuthenticationPrincipal UserPrincipal p) {
+        return guardianService.channels(p.getId());
+    }
+
+    @GetMapping("/guardians/{id}/telegram-invite")
+    @Operation(summary = "Personal Telegram invite link for a guardian (they open it and press Start)")
+    public TelegramInviteDto telegramInvite(@AuthenticationPrincipal UserPrincipal p, @PathVariable Long id) {
+        return guardianService.telegramInvite(p.getId(), id);
+    }
+
+    @PostMapping("/guardians/{id}/test")
+    @Operation(summary = "Send a test alert to one guardian on every channel that can reach them")
+    public List<DeliveryDto> testGuardian(@AuthenticationPrincipal UserPrincipal p, @PathVariable Long id) {
+        return guardianService.sendTest(p.getId(), id);
     }
 
     // ---------------------------------------------------------------- live location sharing

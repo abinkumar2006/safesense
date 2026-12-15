@@ -23,9 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 /** SOS Emergency: captures location, opens an emergency tracking link and alerts the Guardian Circle. */
@@ -96,27 +94,18 @@ public class SosService {
         alerts.save(alert);
 
         String url = shareService.trackingUrl(session.getToken());
-        String title = "SOS: " + user.getFirstName() + " needs help";
-        String body = alert.getMessage() + String.format(Locale.ROOT, " Last location: %.5f, %.5f.", lat, lng);
+        NotificationService.Message msg = new NotificationService.Message(NotificationType.SOS_ALERT,
+                "SOS: " + user.getFirstName() + " needs help", alert.getMessage(), url,
+                user.getFullName(), user.getPhone(), lat, lng, alert.getCreatedAt());
+        List<GuardianContact> circle = guardians.findByOwnerIdWithLinkedUser(user.getId());
+        List<DeliveryDto> deliveries = dispatcher.alertGuardians(user, circle, msg);
 
-        List<DeliveryDto> deliveries = new ArrayList<>();
-        int delivered = 0;
-        for (GuardianContact g : guardians.findByOwnerIdWithLinkedUser(user.getId())) {
-            Long linkedId = g.getLinkedUser() != null ? g.getLinkedUser().getId() : null;
-            List<NotificationService.Result> results = dispatcher.dispatch(
-                    new NotificationService.Target(g.getName(), g.getPhone(), g.getEmail(), linkedId),
-                    new NotificationService.Message(NotificationType.SOS_ALERT, title, body, url));
-            boolean any = false;
-            for (NotificationService.Result r : results) {
-                deliveries.add(new DeliveryDto(g.getName(), r.channel(), r.delivered(), r.detail()));
-                any |= r.delivered();
-            }
-            if (any) delivered++;
-        }
-        alert.setNotifiedCount(delivered);
-        dispatcher.notifyUser(user, NotificationType.SOS_ALERT, "SOS sent",
-                delivered + " guardian" + (delivered == 1 ? "" : "s") + " notified in-app. Share your tracking link with anyone else.",
-                url);
+        long reached = deliveries.stream().filter(DeliveryDto::delivered).map(DeliveryDto::guardianId).distinct().count();
+        alert.setNotifiedCount((int) reached);
+        String summary = circle.isEmpty() ? "You have no guardians yet - add your Guardian Circle so someone is alerted next time."
+                : reached + " of " + circle.size() + " guardian" + (circle.size() == 1 ? "" : "s")
+                + " reached. Share your tracking link with anyone else who should help.";
+        dispatcher.notifyUser(user, NotificationType.SYSTEM, "SOS sent", summary, url);
         return toDto(alert, deliveries);
     }
 
@@ -132,13 +121,11 @@ public class SosService {
             s.setEndedAt(Instant.now());
         }
         User user = a.getUser();
-        for (GuardianContact g : guardians.findByOwnerIdWithLinkedUser(userId)) {
-            if (g.getLinkedUser() != null) {
-                dispatcher.notifyUser(g.getLinkedUser(), NotificationType.SOS_RESOLVED,
-                        user.getFirstName() + " is safe",
-                        user.getFirstName() + " marked the SOS as resolved.", null);
-            }
-        }
+        NotificationService.Message msg = new NotificationService.Message(NotificationType.SOS_RESOLVED,
+                user.getFirstName() + " is safe",
+                user.getFullName() + " marked the SOS as resolved. Live location sharing for it has stopped.",
+                null, user.getFullName(), user.getPhone(), null, null, Instant.now());
+        dispatcher.alertGuardians(user, guardians.findByOwnerIdWithLinkedUser(userId), msg);
         return toDto(a, List.of());
     }
 

@@ -18,4 +18,10 @@ public interface GuardianContactRepository extends JpaRepository<GuardianContact
     Optional<GuardianContact> findByIdAndOwnerId(Long id, Long ownerId);
 
     long countByOwnerId(Long ownerId);
+
+    @Query("select g from GuardianContact g join fetch g.owner where g.telegramLinkCode = :code")
+    Optional<GuardianContact> findByTelegramLinkCode(@Param("code") String code);
+
+    @Query("select g from GuardianContact g join fetch g.owner where g.telegramChatId = :chatId")
+    List<GuardianContact> findByTelegramChatId(@Param("chatId") Long chatId);
 }

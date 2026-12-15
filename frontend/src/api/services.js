@@ -35,7 +35,7 @@ export const reportApi = {
 };
 
 export const sosApi = {
-  trigger: (body) => data(api.post('/sos', body)),
+  trigger: (body) => data(api.post('/sos', body, { timeout: 30000 })),
   resolve: (id) => data(api.post(`/sos/${id}/resolve`)),
   mine: () => data(api.get('/sos/mine')),
 };
@@ -44,6 +44,9 @@ export const guardianApi = {
   list: () => data(api.get('/guardians')),
   add: (body) => data(api.post('/guardians', body)),
   remove: (id) => data(api.delete(`/guardians/${id}`)),
+  channels: () => data(api.get('/guardians/channels')),
+  telegramInvite: (id) => data(api.get(`/guardians/${id}/telegram-invite`)),
+  test: (id) => data(api.post(`/guardians/${id}/test`, null, { timeout: 30000 })),
 };
 
 export const shareApi = {

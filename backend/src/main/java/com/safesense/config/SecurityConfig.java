@@ -52,7 +52,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/health",
-                                "/api/share/public/**", "/uploads/**",
+                                "/api/share/public/**", "/api/public/**", "/uploads/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         .requestMatchers("/api/gov/**").hasRole("GOVERNMENT")
                         .requestMatchers(HttpMethod.PATCH, "/api/reports/*/status").hasRole("GOVERNMENT")

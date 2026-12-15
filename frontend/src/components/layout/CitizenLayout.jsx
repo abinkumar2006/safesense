@@ -21,6 +21,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import Logo from '../ui/Logo.jsx';
 import Modal from '../ui/Modal.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import GuardianAlarm from './GuardianAlarm.jsx';
 import { initials } from '../../utils/format.js';
 
 const NAV = [
@@ -47,6 +48,7 @@ export default function CitizenLayout() {
   return (
     <SafetyProvider>
       <Shell />
+      <GuardianAlarm />
     </SafetyProvider>
   );
 }

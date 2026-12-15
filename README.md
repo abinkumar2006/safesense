@@ -19,9 +19,10 @@ SAFE SENSE is an AI-powered community safety and smart-city platform. Citizens g
 8. [API overview](#api-overview)
 9. [Data model (ER diagram)](#data-model)
 10. [Project structure](#project-structure)
-11. [Deploy (Render + Neon)](#deploy-render--neon)
-12. [Tests](#tests)
-13. [Known limitations](#known-limitations)
+11. [Guardian alerts (Telegram, email, SMS, WhatsApp)](#guardian-alerts)
+12. [Deploy (Render + Neon)](#deploy-render--neon)
+13. [Tests](#tests)
+14. [Known limitations](#known-limitations)
 
 ---
 
@@ -111,12 +112,20 @@ Then set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` 
 | `SERVER_PORT` | `8080` | Backend port |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins |
 | `FRONTEND_URL` | `http://localhost:5173` | Base for public tracking links |
-| `UPLOAD_DIR` | `./uploads` | Report photo storage (served at `/uploads/**`) |
+| `UPLOAD_DIR` | `./uploads` | Old photo folder; new photos are stored in PostgreSQL and served at `/uploads/{name}` |
 | `APP_TIMEZONE` | `Asia/Kolkata` | Local time used for hour-of-day scoring |
 | `OSRM_URL` / `OSRM_ENABLED` / `OSRM_TIMEOUT_MS` | public OSRM / `true` / `6000` | Route alternatives |
 | `ROUTE_SAFETY_WEIGHT` | `0.6` | Safety vs time weight when ranking routes |
 | `SEED_DATA` | `true` | Seed the demo city |
 | `DEMO_CENTER_LAT` / `DEMO_CENTER_LNG` | `13.0827` / `80.2707` | Demo city centre (Chennai) |
+| `TELEGRAM_BOT_TOKEN` | empty | Turns on Telegram alerts (token from @BotFather) |
+| `TELEGRAM_MODE` | `auto` | `auto` = webhook on a public https URL, polling otherwise; or `webhook`, `polling`, `off` |
+| `BREVO_API_KEY` / `MAIL_FROM` / `MAIL_FROM_NAME` | empty / empty / `SAFE SENSE Alerts` | Turns on email alerts through Brevo's HTTPS API |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | empty | Optional Twilio account for SMS / WhatsApp |
+| `TWILIO_SMS_FROM` / `TWILIO_WHATSAPP_FROM` | empty | Twilio sender number for SMS / WhatsApp (sandbox: `+14155238886`) |
+| `DEFAULT_COUNTRY_CODE` | `91` | Added to phone numbers typed without a country code |
+| `ALERT_HOURLY_LIMIT` / `ALERT_DAILY_LIMIT` | `40` / `280` | Outside messages per user per hour, and per day for the server |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` | Public https address (Telegram webhook, keep-alive) |
 | `VITE_API_BASE_URL` | empty | Backend origin for the frontend (empty = use dev proxy) |
 | `VITE_PROXY_TARGET` | `http://localhost:8080` | Dev proxy target |
 | `VITE_DEMO_CENTER_LAT` / `VITE_DEMO_CENTER_LNG` | Chennai | Fallback map centre when GPS is unavailable |
@@ -215,8 +224,9 @@ Base path `/api`. Interactive docs: **http://localhost:8080/swagger-ui.html** (c
 | Safety | `GET /safety/score?lat&lng&hour\|time` · `GET /safety/timeline?lat&lng` · `GET /safety/area?minLat&minLng&maxLat&maxLng&hour` · `GET /safety/heatmap?…&hour&grid` |
 | Routes | `POST /routes/safe` `{origin, destination, departureTime, safetyWeight?, mode?}` |
 | Reports | `POST /reports` · `POST /reports/{id}/photos` (multipart `file`) · `GET /reports?lat&lng&radiusM&category&status&page&size` · `GET /reports/mine` · `GET /reports/{id}` · `POST /reports/{id}/upvote` (toggle) · `PATCH /reports/{id}/status` (GOVERNMENT) |
-| SOS | `POST /sos` · `POST /sos/{id}/resolve` · `GET /sos/mine` |
-| Guardians | `GET /guardians` · `POST /guardians` · `DELETE /guardians/{id}` |
+| SOS | `POST /sos` (returns per-guardian, per-channel delivery) · `POST /sos/{id}/resolve` · `GET /sos/mine` |
+| Guardians | `GET /guardians` · `POST /guardians` · `DELETE /guardians/{id}` · `GET /guardians/channels` · `GET /guardians/{id}/telegram-invite` · `POST /guardians/{id}/test` |
+| Alert channels | `POST /public/telegram/webhook` (Telegram, secret header) · `GET /public/notify-status` (public) |
 | Sharing | `POST /share/start` · `POST /share/{id}/location` · `POST /share/{id}/stop` · `GET /share/active` · `GET /share/public/{token}` (public) |
 | Sleep mode | `POST /journey/sleep/start` · `POST /journey/sleep/{id}/checkin` · `POST /journey/sleep/{id}/location` · `POST /journey/sleep/{id}/end` · `GET /journey/sleep/active` |
 | Facilities | `GET /facilities/nearby?lat&lng&type=POLICE\|HOSPITAL\|FIRE\|ALL&limit` |
@@ -374,6 +384,52 @@ safesense/
 
 ---
 
+## Guardian alerts
+
+When someone raises an SOS (button, voice safe word, or a missed Sleep Protection check-in), every guardian is alerted **at once on every channel that can reach them**, and the SOS screen shows what happened on each one: sent ✓, failed ✗ with the reason, or skipped – with the reason. Guardians also hear when the SOS ends, when a live share starts and when a night journey starts and ends.
+
+| Channel | Cost | Setup | Who it reaches |
+|---|---|---|---|
+| SAFE SENSE app | free | none | Guardians with an account (same email). A full-screen alarm opens if the app is open. |
+| **Telegram** | free | `TELEGRAM_BOT_TOKEN` | Guardians who open their invite link and press **Start**. Message, map pin and *Open live location* button. |
+| **Email** | free (300/day) | `BREVO_API_KEY`, `MAIL_FROM` | Any guardian with an email address. |
+| WhatsApp / SMS | paid (Twilio) | `TWILIO_*` | Any guardian with a phone number. Twilio trial accounts only reach numbers verified in Twilio. |
+| From your phone | free | none | The SOS screen has one-tap **WhatsApp / SMS / Call** buttons for every guardian with a phone, pre-filled with the live-location link. They also work when the server can't be reached. |
+
+Each channel switches on as soon as its variables are set: no code change. **Guardian Circle → Send test alert** shows exactly what reaches each person.
+
+### Telegram (recommended, about 2 minutes)
+
+1. In Telegram, open **@BotFather**, send `/newbot`, choose a name (e.g. *SAFE SENSE Alerts*) and a username ending in `bot`.
+2. Copy the token it gives you into `TELEGRAM_BOT_TOKEN` (Render → your service → **Environment**), then save. The app connects at startup and logs `Telegram bot @… connected (webhook)`.
+3. In the app: **Guardian Circle → Connect Telegram** on a guardian → *Send on WhatsApp* (or SMS / copy). They open the link, press **Start**, and the card turns green.
+
+On Render the bot uses a webhook (`/api/public/telegram/webhook`, verified with a secret header). Locally it polls, so it also works on `localhost`. Use a separate bot for local runs: polling turns the webhook off.
+
+### Email with Brevo (about 5 minutes)
+
+Render's free plan blocks SMTP ports, so email goes through Brevo's HTTPS API instead.
+
+1. Create a free account at [brevo.com](https://www.brevo.com).
+2. **Senders, domains & dedicated IPs → Senders → Add a sender**: your email address, then confirm the code Brevo emails you.
+3. **SMTP & API → API keys → Generate a new API key**.
+4. Set `BREVO_API_KEY` to the key and `MAIL_FROM` to the verified sender address.
+
+Mail from a free address (Gmail etc.) without your own domain can land in spam the first time; ask guardians to mark it *Not spam*.
+
+### SMS and WhatsApp with Twilio (optional)
+
+Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_SMS_FROM` (a Twilio number) and/or `TWILIO_WHATSAPP_FROM`. For the free WhatsApp sandbox use `+14155238886`; each guardian first sends the sandbox's `join <code>` message to that number.
+
+### Safety rules built in
+
+* The **shared demo accounts** never send outside messages (anyone can log in to them); alerts stay in-app there. Register your own account to alert real people.
+* Abuse limits: 40 outside messages per user per hour, 280 per day for the server, and 3 test alerts per guardian per hour (`ALERT_HOURLY_LIMIT`, `ALERT_DAILY_LIMIT`).
+* Placeholder addresses (`example.com`, `.test`) are never emailed. Phone numbers are stored in international format (`+919840012345`).
+* `GET /api/public/notify-status` shows which channels are on, without revealing any secrets.
+
+---
+
 ## Deploy (Render + Neon)
 
 The root `Dockerfile` builds the React app and bundles it into the Spring Boot jar, so one Render web service serves both the website and `/api` from the same URL.
@@ -387,8 +443,9 @@ The root `Dockerfile` builds the React app and bundles it into the Spring Boot j
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<neon-host>/neondb?sslmode=require` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | Neon role and password |
 | `JWT_SECRET` | output of `openssl rand -base64 48` |
+| `TELEGRAM_BOT_TOKEN`, `BREVO_API_KEY`, `MAIL_FROM` | see [Guardian alerts](#guardian-alerts) |
 
-Render's `RENDER_EXTERNAL_URL` is picked up automatically for CORS and tracking links. Free instances sleep after 15 idle minutes and take about a minute to wake; uploaded photos are not kept across restarts.
+Render's `RENDER_EXTERNAL_URL` is picked up automatically for CORS, tracking links and the Telegram webhook. Free instances sleep after 15 idle minutes and take about a minute to wake. While an SOS, a night journey or a live share is running, the app keeps itself awake so the Sleep Protection watchdog never pauses. Report photos are stored in PostgreSQL, so they survive restarts.
 
 ## Tests
 
@@ -400,8 +457,10 @@ cd backend
 * `SafetyEngineTest` — unit tests: night vs day, lit vs unlit, isolated vs crowded, high-risk explanation, bands, weight normalisation, Haversine.
 * `AuthIntegrationTest` — register / duplicate / login / `me` / 401 / validation / role-based 403 / score endpoint.
 * `ReportIntegrationTest` — full lifecycle with history and notifications, validation errors, upvote toggle, photo type validation, prioritised queue order.
+* `GuardianAlertsIntegrationTest` — phone normalisation, channel status, test alerts, SOS delivery report per guardian and channel, guardian in-app SOS and "safe" notifications, rate limit, demo-account flag, webhook protection.
+* `PhoneNumbersTest` — Indian and international phone formats to E.164.
 
-Integration tests run against an in-memory H2 database in PostgreSQL mode (profile `test`), so they need no running database; the app itself always uses PostgreSQL.
+Integration tests run against an in-memory H2 database in PostgreSQL mode (profile `test`), so they need no running database; the app itself always uses PostgreSQL. The test profile clears every provider credential, so tests never send real messages.
 
 Frontend: `npm run build` produces a production bundle in `frontend/dist`.
 
@@ -409,7 +468,8 @@ Frontend: `npm run build` produces a production bundle in `frontend/dist`.
 
 ## Known limitations
 
-* **SMS / WhatsApp are an extension point, not implemented.** Alerts are delivered in-app to guardians who have an account; others get the tracking link from the user. Implement `NotificationService` (see its Javadoc) for Twilio / WhatsApp Cloud API — SAFE SENSE never pretends a text was sent.
+* **Outside alerts need provider accounts.** Telegram and Brevo email are free but need a bot token and an API key ([Guardian alerts](#guardian-alerts)); SMS and WhatsApp need a paid Twilio account (trial: verified numbers only). Without them, alerts reach registered guardians in-app and the SOS screen offers one-tap WhatsApp / SMS / Call from the user's own phone.
+* **Background push to the app** (when the guardian's browser is closed) is not implemented; Telegram covers that case.
 * **The scoring model is rule-based**, with documented weights in `application.yml`. It is designed so a trained model can replace `SafetyEngine` using the same `SafetyFeatures` input.
 * **Seed data is synthetic.** Facility names are approximate demo locations; phone buttons use India's national emergency numbers (100 police, 108 ambulance, 101 fire, 112 emergency). Incidents, lights and reports are generated around the demo centre.
 * **Public OSRM** is a shared demo server with rate limits; when it is unreachable, routes are estimated through seeded waypoints (marked *estimated* in the UI). Its public instance routes by car, so walking times are derived from distance.

@@ -22,4 +22,6 @@ public interface LocationShareSessionRepository extends JpaRepository<LocationSh
     List<LocationShareSession> findByUserIdAndPurposeAndActiveTrue(Long userId, SharePurpose purpose);
 
     List<LocationShareSession> findByActiveTrueAndExpiresAtBefore(Instant instant);
+
+    long countByActiveTrueAndExpiresAtAfter(Instant instant);
 }

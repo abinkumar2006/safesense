@@ -16,7 +16,9 @@ public record AppProperties(
         Osrm osrm,
         Demo demo,
         Route route,
-        Sleep sleep
+        Sleep sleep,
+        Notify notify,
+        String publicUrl
 ) {
     public record Jwt(String secret, long expirationMinutes) { }
 
@@ -29,6 +31,29 @@ public record AppProperties(
     public record Route(double safetyWeight, double sampleSpacingM, double maxDistanceKm) { }
 
     public record Sleep(long watchdogMs) { }
+
+    /** Guardian alert channels. A channel is switched on simply by setting its credentials. */
+    public record Notify(String defaultCountryCode, int hourlyLimitPerUser, int dailyLimit,
+                         Email email, Telegram telegram, Twilio twilio) {
+        public record Email(String brevoApiKey, String from, String fromName) { }
+
+        public record Telegram(String botToken, String mode, long pollMs) { }
+
+        public record Twilio(String accountSid, String authToken, String smsFrom, String whatsappFrom) { }
+    }
+
+    /** Public https base URL of this deployment (Render sets RENDER_EXTERNAL_URL), or empty when local. */
+    public String publicBase() {
+        if (publicUrl == null || publicUrl.isBlank()) return "";
+        String base = publicUrl.trim();
+        return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+    }
+
+    /** True when the app is reachable on a public https address (needed for Telegram webhooks). */
+    public boolean hasPublicHttpsUrl() {
+        String base = publicBase();
+        return base.startsWith("https://") && !base.contains("localhost") && !base.contains("127.0.0.1");
+    }
 
     public ZoneId zoneId() {
         try {

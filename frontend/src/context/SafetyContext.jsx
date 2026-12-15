@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertOctagon, BellRing, Check, Copy, Loader2, MapPin, MicOff, Moon, Share2, ShieldCheck, X } from 'lucide-react';
+import { AlertOctagon, BellRing, Check, Copy, Loader2, MapPin, MicOff, Moon, Share2, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../api/client.js';
-import { journeyApi, shareApi, sosApi } from '../api/services.js';
+import { guardianApi, journeyApi, shareApi, sosApi } from '../api/services.js';
+import { DeliveryLines, PhoneActions, groupByGuardian } from '../components/AlertDelivery.jsx';
+import { cacheGuardians, cachedGuardians, locationText, sosText } from '../utils/contact.js';
 import Button from '../components/ui/Button.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useAuth } from './AuthContext.jsx';
@@ -36,6 +38,7 @@ export function SafetyProvider({ children }) {
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [pendingTrigger, setPendingTrigger] = useState('MANUAL');
   const [sosError, setSosError] = useState('');
+  const [failedPos, setFailedPos] = useState(null);
   const [share, setShare] = useState(null);
   const [journey, setJourney] = useState(null);
   const [locationDenied, setLocationDenied] = useState(false);
@@ -46,7 +49,8 @@ export function SafetyProvider({ children }) {
 
   // ---------------------------------------------------------------- restore state
   const refresh = useCallback(async () => {
-    const [s, j, alerts] = await Promise.allSettled([shareApi.active(), journeyApi.active(), sosApi.mine()]);
+    const [s, j, alerts, circle] = await Promise.allSettled([shareApi.active(), journeyApi.active(), sosApi.mine(), guardianApi.list()]);
+    if (circle.status === 'fulfilled') cacheGuardians(circle.value);
     if (s.status === 'fulfilled') setShare(s.value);
     if (j.status === 'fulfilled') setJourney(j.value);
     if (alerts.status === 'fulfilled') {
@@ -104,6 +108,7 @@ export function SafetyProvider({ children }) {
       setSosStage('sent');
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     } catch (e) {
+      setFailedPos(approximate ? null : pos);
       setSosError(errorMessage(e, 'Could not send the SOS. Call 112 directly.'));
       setSosStage('error');
     } finally {
@@ -271,6 +276,7 @@ export function SafetyProvider({ children }) {
         trigger={pendingTrigger}
         sos={sos}
         error={sosError}
+        failedPos={failedPos}
         onCancel={cancelSos}
         onSendNow={() => setCountdown(0)}
         onRetry={sendSos}
@@ -296,7 +302,8 @@ export function useSafety() {
 
 // ------------------------------------------------------------------ overlays
 
-function SosModal({ stage, countdown, trigger, sos, error, onCancel, onSendNow, onRetry, onClose, onResolve }) {
+function SosModal({ stage, countdown, trigger, sos, error, failedPos, onCancel, onSendNow, onRetry, onClose, onResolve }) {
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const open = stage === 'countdown' || stage === 'sending' || stage === 'sent' || stage === 'error';
   if (!open) return null;
@@ -361,11 +368,49 @@ function SosModal({ stage, countdown, trigger, sos, error, onCancel, onSendNow, 
         <a href="tel:112" className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-danger-50 px-4 py-3 font-semibold text-danger-700">
           Call 112 (emergency)
         </a>
+        {cachedGuardians().length > 0 && (
+          <div className="mt-4">
+            <p className="label">Message your guardians from this phone</p>
+            <ul className="space-y-3">
+              {cachedGuardians().map((g) => (
+                <li key={g.id ?? g.phone}>
+                  <p className="mb-1 text-sm font-semibold text-navy-900">{g.name}</p>
+                  <PhoneActions phone={g.phone} compact
+                    text={failedPos ? locationText(failedPos.lat, failedPos.lng, user?.fullName) : `SOS! ${user?.fullName ? `This is ${user.fullName}. ` : ''}I need help. Please call me now.`} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Modal>
     );
   }
   // sent
-  const deliveries = sos?.deliveries || [];
+  return <SosSent sos={sos} copied={copied} onCopy={copy} onShare={shareLink} onClose={onClose} onResolve={onResolve} />;
+}
+
+/** After an SOS: who was reached on which channel, plus one-tap WhatsApp / SMS / Call from this phone. */
+function SosSent({ sos, copied, onCopy, onShare, onClose, onResolve }) {
+  const { user } = useAuth();
+  const [circle, setCircle] = useState(null);
+
+  useEffect(() => {
+    guardianApi.list().then((l) => {
+      setCircle(l);
+      cacheGuardians(l);
+    }).catch(() => setCircle(cachedGuardians()));
+  }, []);
+
+  const groups = groupByGuardian(sos?.deliveries);
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const rows = (circle || []).map((g) => ({ ...g, lines: byId.get(g.id)?.lines || [] }));
+  // guardians that were alerted but are no longer in the list (removed meanwhile)
+  for (const g of groups) if (!rows.find((r) => r.id === g.id)) rows.push({ id: g.id, name: g.name, phone: g.phone, lines: g.lines });
+  const total = rows.length;
+  const reached = sos?.notifiedCount ?? 0;
+  const text = sos?.trackingUrl ? sosText(sos.trackingUrl, user?.fullName) : '';
+  const fresh = (sos?.deliveries || []).length > 0;
+
   return (
     <Modal open onClose={onClose} title="SOS sent" description="Your guardians can follow your live location until you mark yourself safe." size="md"
       footer={<><Button variant="secondary" onClick={onClose}>Keep SOS active</Button><Button icon={ShieldCheck} onClick={onResolve}>I'm safe — end SOS</Button></>}>
@@ -373,45 +418,51 @@ function SosModal({ stage, countdown, trigger, sos, error, onCancel, onSendNow, 
         <div className="flex items-center gap-3 rounded-2xl bg-danger-50 p-3 text-danger-700">
           <BellRing className="h-6 w-6 shrink-0" aria-hidden="true" />
           <div className="text-sm">
-            <p className="font-semibold">{sos?.notifiedCount ?? 0} guardian{sos?.notifiedCount === 1 ? '' : 's'} alerted in-app</p>
-            <p className="text-danger-700/80">Share the tracking link below with anyone else who should help.</p>
+            {circle && total === 0 ? (
+              <p className="font-semibold">No guardians to alert yet</p>
+            ) : fresh ? (
+              <p className="font-semibold">{reached} of {total} guardian{total === 1 ? '' : 's'} reached automatically</p>
+            ) : (
+              <p className="font-semibold">Your guardians were alerted when this SOS started</p>
+            )}
+            <p className="text-danger-700/80">If it's urgent, also message them from your phone below.</p>
           </div>
         </div>
+
         {sos?.trackingUrl && (
           <div>
             <p className="label">Live tracking link</p>
             <div className="flex gap-2">
               <input readOnly value={sos.trackingUrl} className="input font-mono text-xs" aria-label="Tracking link" onFocus={(e) => e.target.select()} />
-              <Button variant="secondary" size="icon" onClick={copy} aria-label="Copy link">
+              <Button variant="secondary" size="icon" onClick={onCopy} aria-label="Copy link">
                 {copied ? <Check className="h-4 w-4 text-safe-600" /> : <Copy className="h-4 w-4" />}
               </Button>
-              <Button variant="secondary" size="icon" onClick={shareLink} aria-label="Share link">
+              <Button variant="secondary" size="icon" onClick={onShare} aria-label="Share link">
                 <Share2 className="h-4 w-4" />
               </Button>
             </div>
           </div>
         )}
-        {deliveries.length > 0 && (
+
+        {!circle && <div className="flex items-center gap-2 text-sm text-navy-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading your guardians…</div>}
+        {rows.length > 0 && (
           <div>
-            <p className="label">Delivery</p>
+            <p className="label">Your guardians</p>
             <ul className="divide-y divide-navy-100 rounded-xl border border-navy-100">
-              {deliveries.map((d, i) => (
-                <li key={i} className="flex items-start gap-2 px-3 py-2 text-sm">
-                  {d.delivered ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-safe-600" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-navy-400" />}
-                  <div className="min-w-0">
-                    <p className="font-medium text-navy-900">
-                      {d.guardianName} <span className="text-xs font-normal text-navy-400">· {d.channel === 'IN_APP' ? 'In-app' : d.channel}</span>
-                    </p>
-                    <p className="text-xs text-navy-500">{d.detail}</p>
-                  </div>
+              {rows.map((g) => (
+                <li key={g.id ?? g.name} className="space-y-2 px-3 py-3">
+                  <p className="font-semibold text-navy-900">{g.name}</p>
+                  <DeliveryLines lines={g.lines} />
+                  {g.phone && text && <PhoneActions phone={g.phone} text={text} compact />}
                 </li>
               ))}
             </ul>
           </div>
         )}
-        {deliveries.length === 0 && sos && (
+        {circle && total === 0 && (
           <p className="text-sm text-navy-500">
-            No guardians to alert yet. <Link to="/app/guardians" className="font-semibold text-teal-700 underline" onClick={onClose}>Add your Guardian Circle</Link>.
+            <Link to="/app/guardians" className="font-semibold text-teal-700 underline" onClick={onClose}>Add your Guardian Circle</Link> so someone is alerted next time.
+            Meanwhile, share the tracking link above.
           </p>
         )}
         <a href="tel:112" className="flex items-center justify-center gap-2 rounded-xl border border-danger-500/30 px-4 py-2.5 text-sm font-semibold text-danger-700 hover:bg-danger-50">

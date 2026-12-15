@@ -18,3 +18,17 @@ app:
   upload-dir: ${java.io.tmpdir}/safesense-test-uploads
   sleep:
     watchdog-ms: 600000
+  # never contact real providers from tests, even if a local .env has credentials
+  public-url: ""
+  notify:
+    email:
+      brevo-api-key: ""
+      from: ""
+    telegram:
+      bot-token: ""
+      mode: "off"
+    twilio:
+      account-sid: ""
+      auth-token: ""
+      sms-from: ""
+      whatsapp-from: ""

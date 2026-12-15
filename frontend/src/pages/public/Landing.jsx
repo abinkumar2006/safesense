@@ -99,7 +99,7 @@ const TECH = [
   { icon: Activity, name: 'Safety Intelligence Engine', text: 'Transparent weighted-rule model with explanations' },
   { icon: Database, name: 'PostgreSQL 16', text: 'Hibernate / JPA, bounding-box + Haversine proximity' },
   { icon: Navigation, name: 'OSRM routing', text: 'Route alternatives scored segment by segment' },
-  { icon: Bell, name: 'Notification service', text: 'In-app alerts today; SMS / WhatsApp extension point' },
+  { icon: Bell, name: 'Guardian alerts', text: 'In-app, Telegram bot, email (Brevo), SMS & WhatsApp (Twilio)' },
 ];
 
 export default function Landing() {

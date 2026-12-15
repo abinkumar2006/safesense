@@ -11,7 +11,9 @@ import java.time.Instant;
 @Entity
 @Table(name = "guardian_contact", indexes = {
         @Index(name = "idx_guardian_owner", columnList = "owner_id"),
-        @Index(name = "idx_guardian_email", columnList = "email")
+        @Index(name = "idx_guardian_email", columnList = "email"),
+        @Index(name = "idx_guardian_tg_code", columnList = "telegram_link_code"),
+        @Index(name = "idx_guardian_tg_chat", columnList = "telegram_chat_id")
 })
 @Getter
 @Setter
@@ -42,6 +44,17 @@ public class GuardianContact {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "linked_user_id")
     private User linkedUser;
+
+    /** One-time code in the guardian's Telegram invite link (t.me/&lt;bot&gt;?start=&lt;code&gt;). */
+    @Column(name = "telegram_link_code", length = 40)
+    private String telegramLinkCode;
+
+    /** Telegram chat that receives this guardian's alerts, set when they press Start in the bot. */
+    @Column(name = "telegram_chat_id")
+    private Long telegramChatId;
+
+    @Column(name = "telegram_linked_at")
+    private Instant telegramLinkedAt;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

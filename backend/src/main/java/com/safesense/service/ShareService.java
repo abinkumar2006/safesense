@@ -8,7 +8,6 @@ import com.safesense.model.Enums.JourneyStatus;
 import com.safesense.model.Enums.NotificationType;
 import com.safesense.model.Enums.SharePurpose;
 import com.safesense.model.Enums.SosStatus;
-import com.safesense.model.GuardianContact;
 import com.safesense.model.LocationPoint;
 import com.safesense.model.LocationShareSession;
 import com.safesense.model.SleepJourney;
@@ -16,6 +15,7 @@ import com.safesense.model.SosAlert;
 import com.safesense.model.User;
 import com.safesense.repository.*;
 import com.safesense.service.notification.NotificationDispatcher;
+import com.safesense.service.notification.NotificationService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -87,13 +87,11 @@ public class ShareService {
         int minutes = durationMinutes == null ? 60 : durationMinutes;
         LocationShareSession s = createSession(user, SharePurpose.SHARE, Duration.ofMinutes(minutes), lat, lng);
         String url = trackingUrl(s.getToken());
-        for (GuardianContact g : guardians.findByOwnerIdWithLinkedUser(userId)) {
-            if (g.getLinkedUser() != null) {
-                notifier.notifyUser(g.getLinkedUser(), NotificationType.LIVE_SHARE,
-                        user.getFirstName() + " is sharing their live location",
-                        "Follow along for the next " + minutes + " minutes.", url);
-            }
-        }
+        notifier.alertGuardians(user, guardians.findByOwnerIdWithLinkedUser(userId),
+                new NotificationService.Message(NotificationType.LIVE_SHARE,
+                        user.getFirstName() + " is sharing their live location with you",
+                        "Follow along for the next " + minutes + " minutes. The link stops working when sharing ends.",
+                        url, user.getFullName(), user.getPhone(), lat, lng, Instant.now()));
         return toDto(s);
     }
 
