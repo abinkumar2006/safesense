@@ -458,7 +458,10 @@ cd backend
 * `AuthIntegrationTest` — register / duplicate / login / `me` / 401 / validation / role-based 403 / score endpoint.
 * `ReportIntegrationTest` — full lifecycle with history and notifications, validation errors, upvote toggle, photo type validation, prioritised queue order.
 * `GuardianAlertsIntegrationTest` — phone normalisation, channel status, test alerts, SOS delivery report per guardian and channel, guardian in-app SOS and "safe" notifications, rate limit, demo-account flag, webhook protection.
+* `ExternalChannelsIntegrationTest` — Telegram invite → *Start* via the webhook → SOS sent through Telegram (message + map pin), Brevo email and Twilio SMS / WhatsApp, checked against a local fake of each provider's API; `/stop` unlinks.
 * `PhoneNumbersTest` — Indian and international phone formats to E.164.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the backend tests and the frontend build on every push.
 
 Integration tests run against an in-memory H2 database in PostgreSQL mode (profile `test`), so they need no running database; the app itself always uses PostgreSQL. The test profile clears every provider credential, so tests never send real messages.
 
