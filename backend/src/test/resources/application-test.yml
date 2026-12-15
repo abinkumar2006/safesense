@@ -20,7 +20,7 @@ app:
     watchdog-ms: 600000
   # never contact real providers from tests, even if a local .env has credentials
   public-url: ""
-  notify:
+  alerts:
     email:
       brevo-api-key: ""
       from: ""

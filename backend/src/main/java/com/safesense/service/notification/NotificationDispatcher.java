@@ -173,7 +173,7 @@ public class NotificationDispatcher {
     }
 
     public String defaultCountryCode() {
-        return props.notify() == null || props.notify().defaultCountryCode() == null ? "91" : props.notify().defaultCountryCode();
+        return props.alerts() == null || props.alerts().defaultCountryCode() == null ? "91" : props.alerts().defaultCountryCode();
     }
 
     private static NotificationService.Result safeSend(NotificationService ch, NotificationService.Target t,

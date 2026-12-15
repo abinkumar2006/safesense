@@ -17,7 +17,7 @@ public record AppProperties(
         Demo demo,
         Route route,
         Sleep sleep,
-        Notify notify,
+        Alerts alerts,
         String publicUrl
 ) {
     public record Jwt(String secret, long expirationMinutes) { }
@@ -33,7 +33,7 @@ public record AppProperties(
     public record Sleep(long watchdogMs) { }
 
     /** Guardian alert channels. A channel is switched on simply by setting its credentials. */
-    public record Notify(String defaultCountryCode, int hourlyLimitPerUser, int dailyLimit,
+    public record Alerts(String defaultCountryCode, int hourlyLimitPerUser, int dailyLimit,
                          Email email, Telegram telegram, Twilio twilio) {
         public record Email(String brevoApiKey, String from, String fromName) { }
 

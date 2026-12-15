@@ -133,7 +133,7 @@ public class TelegramBot {
 
     // ------------------------------------------------------------------ receiving updates
 
-    @Scheduled(fixedDelayString = "${app.notify.telegram.poll-ms:3000}", initialDelay = 8000)
+    @Scheduled(fixedDelayString = "${app.alerts.telegram.poll-ms:3000}", initialDelay = 8000)
     public void poll() {
         if (!"polling".equals(mode)) {
             // retry a failed start every few minutes
@@ -269,12 +269,12 @@ public class TelegramBot {
     }
 
     private String token() {
-        AppProperties.Notify.Telegram t = props.notify() == null ? null : props.notify().telegram();
+        AppProperties.Alerts.Telegram t = props.alerts() == null ? null : props.alerts().telegram();
         return t == null || t.botToken() == null || t.botToken().isBlank() ? null : t.botToken().trim();
     }
 
     private String settingMode() {
-        AppProperties.Notify.Telegram t = props.notify() == null ? null : props.notify().telegram();
+        AppProperties.Alerts.Telegram t = props.alerts() == null ? null : props.alerts().telegram();
         return t == null || t.mode() == null || t.mode().isBlank() ? "auto" : t.mode().trim();
     }
 }

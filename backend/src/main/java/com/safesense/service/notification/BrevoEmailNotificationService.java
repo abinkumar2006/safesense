@@ -41,7 +41,7 @@ public class BrevoEmailNotificationService implements NotificationService {
 
     @Override
     public boolean configured() {
-        AppProperties.Notify.Email e = settings();
+        AppProperties.Alerts.Email e = settings();
         return e != null && notBlank(e.brevoApiKey()) && notBlank(e.from());
     }
 
@@ -52,7 +52,7 @@ public class BrevoEmailNotificationService implements NotificationService {
 
     @Override
     public Result send(Target target, Message message) {
-        AppProperties.Notify.Email e = settings();
+        AppProperties.Alerts.Email e = settings();
         ObjectNode body = json.createObjectNode();
         ObjectNode sender = body.putObject("sender");
         sender.put("email", e.from().trim());
@@ -95,8 +95,8 @@ public class BrevoEmailNotificationService implements NotificationService {
         return PLACEHOLDER_TLDS.contains(dot < 0 ? domain : domain.substring(dot + 1));
     }
 
-    private AppProperties.Notify.Email settings() {
-        return props.notify() == null ? null : props.notify().email();
+    private AppProperties.Alerts.Email settings() {
+        return props.alerts() == null ? null : props.alerts().email();
     }
 
     private static boolean notBlank(String s) {

@@ -23,23 +23,23 @@ public class TwilioClient {
     }
 
     boolean hasAccount() {
-        AppProperties.Notify.Twilio t = settings();
+        AppProperties.Alerts.Twilio t = settings();
         return t != null && notBlank(t.accountSid()) && notBlank(t.authToken());
     }
 
     String smsFrom() {
-        AppProperties.Notify.Twilio t = settings();
+        AppProperties.Alerts.Twilio t = settings();
         return t == null ? null : blankToNull(t.smsFrom());
     }
 
     String whatsappFrom() {
-        AppProperties.Notify.Twilio t = settings();
+        AppProperties.Alerts.Twilio t = settings();
         return t == null ? null : blankToNull(t.whatsappFrom());
     }
 
     /** Returns null when Twilio accepted the message, otherwise a short reason. */
     String send(String from, String to, String body) {
-        AppProperties.Notify.Twilio t = settings();
+        AppProperties.Alerts.Twilio t = settings();
         String url = "https://api.twilio.com/2010-04-01/Accounts/" + Http.encode(t.accountSid().trim()) + "/Messages.json";
         String auth = Base64.getEncoder().encodeToString(
                 (t.accountSid().trim() + ":" + t.authToken().trim()).getBytes(StandardCharsets.UTF_8));
@@ -58,8 +58,8 @@ public class TwilioClient {
         return r.status() == 401 ? "Twilio rejected the account SID or auth token" : "Twilio answered HTTP " + r.status();
     }
 
-    private AppProperties.Notify.Twilio settings() {
-        return props.notify() == null ? null : props.notify().twilio();
+    private AppProperties.Alerts.Twilio settings() {
+        return props.alerts() == null ? null : props.alerts().twilio();
     }
 
     private static boolean notBlank(String s) {

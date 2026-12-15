@@ -43,6 +43,6 @@ public class TwilioSmsNotificationService implements NotificationService {
     }
 
     private String e164(Target target) {
-        return PhoneNumbers.toE164(target.phone(), props.notify() == null ? "91" : props.notify().defaultCountryCode());
+        return PhoneNumbers.toE164(target.phone(), props.alerts() == null ? "91" : props.alerts().defaultCountryCode());
     }
 }

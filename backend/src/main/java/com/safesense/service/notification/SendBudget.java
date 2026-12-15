@@ -30,7 +30,7 @@ public class SendBudget {
     private int usedToday;
 
     public SendBudget(AppProperties props) {
-        AppProperties.Notify n = props.notify();
+        AppProperties.Alerts n = props.alerts();
         this.hourlyPerUser = n == null || n.hourlyLimitPerUser() <= 0 ? 40 : n.hourlyLimitPerUser();
         this.daily = n == null || n.dailyLimit() <= 0 ? 280 : n.dailyLimit();
     }

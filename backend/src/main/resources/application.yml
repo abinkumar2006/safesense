@@ -82,7 +82,7 @@ app:
   # Public https address of this deployment. Render provides RENDER_EXTERNAL_URL automatically.
   public-url: ${PUBLIC_URL:${RENDER_EXTERNAL_URL:}}
   # Guardian alerts. Each channel switches on when its credentials are set (see README, "Guardian alerts").
-  notify:
+  alerts:
     # Added to phone numbers typed without a country code (91 = India).
     default-country-code: ${DEFAULT_COUNTRY_CODE:91}
     # Abuse protection: outside messages (email, Telegram, SMS, WhatsApp) per user per hour, and per day overall.
