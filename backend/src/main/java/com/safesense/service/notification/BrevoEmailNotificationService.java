@@ -65,7 +65,8 @@ public class BrevoEmailNotificationService implements NotificationService {
         body.put("textContent", AlertText.plain(message, props.zoneId()));
         body.putArray("tags").add("safesense").add(message.type().name().toLowerCase(Locale.ROOT));
 
-        Http.Response r = Http.postJson(API, Map.of("api-key", e.brevoApiKey().trim()), body.toString(), Http.DEFAULT_TIMEOUT);
+        String url = e.apiUrl() == null || e.apiUrl().isBlank() ? API : e.apiUrl().trim();
+        Http.Response r = Http.postJson(url, Map.of("api-key", e.brevoApiKey().trim()), body.toString(), Http.DEFAULT_TIMEOUT);
         if (r.ok()) return Result.sent(channel(), "Emailed " + target.email());
         return Result.failed(channel(), "Email not sent: " + reason(r));
     }

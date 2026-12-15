@@ -253,7 +253,9 @@ public class TelegramBot {
     JsonNode call(String method, ObjectNode body) {
         String token = token();
         if (token == null) throw new IllegalStateException("TELEGRAM_BOT_TOKEN is not set");
-        Http.Response r = Http.postJson("https://api.telegram.org/bot" + token + "/" + method, Map.of(), body.toString(), TIMEOUT);
+        AppProperties.Alerts.Telegram t = props.alerts().telegram();
+        String base = t.apiBase() == null || t.apiBase().isBlank() ? "https://api.telegram.org" : t.apiBase().trim();
+        Http.Response r = Http.postJson(base + "/bot" + token + "/" + method, Map.of(), body.toString(), TIMEOUT);
         JsonNode n;
         try {
             n = json.readTree(r.body());

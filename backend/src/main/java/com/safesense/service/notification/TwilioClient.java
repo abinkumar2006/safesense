@@ -40,7 +40,8 @@ public class TwilioClient {
     /** Returns null when Twilio accepted the message, otherwise a short reason. */
     String send(String from, String to, String body) {
         AppProperties.Alerts.Twilio t = settings();
-        String url = "https://api.twilio.com/2010-04-01/Accounts/" + Http.encode(t.accountSid().trim()) + "/Messages.json";
+        String base = t.apiBase() == null || t.apiBase().isBlank() ? "https://api.twilio.com" : t.apiBase().trim();
+        String url = base + "/2010-04-01/Accounts/" + Http.encode(t.accountSid().trim()) + "/Messages.json";
         String auth = Base64.getEncoder().encodeToString(
                 (t.accountSid().trim() + ":" + t.authToken().trim()).getBytes(StandardCharsets.UTF_8));
         Map<String, String> form = new LinkedHashMap<>();

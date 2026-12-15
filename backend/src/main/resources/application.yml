@@ -93,18 +93,21 @@ app:
       brevo-api-key: ${BREVO_API_KEY:}
       from: ${MAIL_FROM:}
       from-name: ${MAIL_FROM_NAME:SAFE SENSE Alerts}
+      api-url: https://api.brevo.com/v3/smtp/email
     telegram:
       # Token from @BotFather. Guardians connect by opening their invite link and pressing Start.
       bot-token: ${TELEGRAM_BOT_TOKEN:}
       # auto = webhook when the app has a public https URL, otherwise polling. Also: webhook, polling, off.
       mode: ${TELEGRAM_MODE:auto}
       poll-ms: 3000
+      api-base: https://api.telegram.org
     twilio:
       # Optional SMS / WhatsApp through Twilio. Trial accounts only reach numbers verified in Twilio.
       account-sid: ${TWILIO_ACCOUNT_SID:}
       auth-token: ${TWILIO_AUTH_TOKEN:}
       sms-from: ${TWILIO_SMS_FROM:}
       whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
+      api-base: https://api.twilio.com
 
 # Safety Intelligence Engine - weights are normalised, so they only need to be relative.
 safety:

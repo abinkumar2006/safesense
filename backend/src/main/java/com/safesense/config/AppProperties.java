@@ -35,11 +35,11 @@ public record AppProperties(
     /** Guardian alert channels. A channel is switched on simply by setting its credentials. */
     public record Alerts(String defaultCountryCode, int hourlyLimitPerUser, int dailyLimit,
                          Email email, Telegram telegram, Twilio twilio) {
-        public record Email(String brevoApiKey, String from, String fromName) { }
+        public record Email(String brevoApiKey, String from, String fromName, String apiUrl) { }
 
-        public record Telegram(String botToken, String mode, long pollMs) { }
+        public record Telegram(String botToken, String mode, long pollMs, String apiBase) { }
 
-        public record Twilio(String accountSid, String authToken, String smsFrom, String whatsappFrom) { }
+        public record Twilio(String accountSid, String authToken, String smsFrom, String whatsappFrom, String apiBase) { }
     }
 
     /** Public https base URL of this deployment (Render sets RENDER_EXTERNAL_URL), or empty when local. */
